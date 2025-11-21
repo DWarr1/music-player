@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#6C63FF">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Музыкальный Плеер</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icons/icon-192x192.png">
+    <style>
+        :root {
+            --primary: #6C63FF;
+            --primary-dark: #5A52D5;
+            --secondary: #FF6584;
+            --accent: #36D1DC;
+            --dark: #121212;
+            --darker: #0A0A0A;
+            --light: #F5F5F7;
+            --gray: #8A8AA0;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --glass: rgba(255, 255, 255, 0.1);
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            --radius: 16px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            --cover-shape: circle;
+            --gradient-bg: var(--darker);
+            --gradient-primary: var(--primary);
+            --gradient-secondary: var(--secondary);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background: var(--gradient-bg);
+            color: var(--light);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .music-player {
+            width: 100%;
+            max-width: 400px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        .player-header {
+            padding: 20px 24px;
+            background: var(--primary);
+            position: relative;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .player-header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .player-content {
+            padding: 20px;
+        }
+
+        .album-art-container {
+            position: relative;
+            width: 240px;
+            height: 240px;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+            transition: var(--transition);
+            border: 3px solid var(--primary);
+            background: var(--primary);
+        }
+
+        .album-art {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: var(--transition);
+        }
+
+        .album-art.playing {
+            animation: rotateAlbum 20s linear infinite;
+        }
+
+        @keyframes rotateAlbum {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .upload-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+
+        .album-art-container:active .upload-overlay {
+            opacity: 1;
+        }
+
+        .upload-icon {
+            font-size: 2rem;
+            margin-bottom: 8px;
+            color: var(--light);
+        }
+
+        .upload-text {
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 0 10px;
+            color: var(--light);
+        }
+
+        .song-info {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 0 10px;
+        }
+
+        .song-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--primary);
+        }
+
+        .song-artist {
+            color: var(--gray);
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+
+        .song-album {
+            color: var(--gray);
+            font-size: 0.85rem;
+            font-style: italic;
+        }
+
+        .progress-area {
+            margin-bottom: 20px;
+        }
+
+        .progress-bar {
+            height: 6px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            margin-bottom: 8px;
+            overflow: hidden;
+            position: relative;
+            touch-action: none;
+        }
+
+        .progress {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            border-radius: 10px;
+            position: relative;
+            transition: width 0.1s linear;
+        }
+
+        .progress-handle {
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            background: var(--light);
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .progress-bar:active .progress-handle {
+            opacity: 1;
+        }
+
+        .timer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .control-btn {
+            background: none;
+            border: none;
+            color: var(--light);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            touch-action: manipulation;
+        }
+
+        .control-btn:active {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(0.95);
+        }
+
+        .control-btn.active {
+            color: var(--primary);
+        }
+
+        .play-pause {
+            width: 64px;
+            height: 64px;
+            background: var(--primary);
+            border-radius: 50%;
+            font-size: 1.5rem;
+            box-shadow: 0 6px 15px rgba(108, 99, 255, 0.4);
+        }
+
+        .play-pause:active {
+            background: var(--primary-dark);
+            transform: scale(0.95);
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 0 10px;
+        }
+
+        .volume-icon {
+            color: var(--gray);
+            font-size: 1.1rem;
+        }
+
+        .volume-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            outline: none;
+            touch-action: manipulation;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--light);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .volume-slider::-webkit-slider-thumb:active {
+            background: var(--primary);
+            transform: scale(1.2);
+        }
+
+        .player-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--gray);
+            padding: 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 0.9rem;
+            font-weight: 500;
+            min-width: 0;
+            white-space: nowrap;
+            touch-action: manipulation;
+        }
+
+        .tab-btn:active {
+            transform: scale(0.98);
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .playlist {
+            max-height: 200px;
+            overflow-y: auto;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .playlist-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+            margin-bottom: 8px;
+            position: relative;
+            touch-action: manipulation;
+        }
+
+        .playlist-item:active {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .playlist-item.active {
+            background: rgba(108, 99, 255, 0.2);
+            border-left: 3px solid var(--primary);
+        }
+
+        .playlist-item img {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .playlist-info {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .playlist-title {
+            font-size: 0.95rem;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .playlist-artist {
+            font-size: 0.8rem;
+            color: var(--gray);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .playlist-duration {
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin-left: 8px;
+            flex-shrink: 0;
+        }
+
+        .playlist-actions {
+            display: flex;
+            gap: 6px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            flex-shrink: 0;
+        }
+
+        .playlist-item:active .playlist-actions {
+            opacity: 1;
+        }
+
+        .playlist-action-btn {
+            background: none;
+            border: none;
+            color: var(--gray);
+            cursor: pointer;
+            font-size: 1rem;
+            transition: var(--transition);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            touch-action: manipulation;
+        }
+
+        .playlist-action-btn:active {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--light);
+        }
+
+        .delete-btn:active {
+            color: #FF6B6B;
+        }
+
+        .move-btn:active {
+            color: var(--primary);
+        }
+
+        .player-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .add-music-btn {
+            background: var(--primary);
+            border: none;
+            color: white;
+            padding: 14px 20px;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+            font-weight: 600;
+            touch-action: manipulation;
+        }
+
+        .add-music-btn:active {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(108, 99, 255, 0.3);
+        }
+
+        .settings-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 14px 16px;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+            touch-action: manipulation;
+        }
+
+        .settings-btn:active {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        #music-upload, #cover-upload-input {
+            display: none;
+        }
+
+        .empty-playlist {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--gray);
+        }
+
+        .empty-playlist p {
+            margin-bottom: 15px;
+        }
+
+        /* Модальное окно настроек */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: var(--light);
+            border-radius: var(--radius);
+            padding: 24px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: var(--shadow);
+            color: var(--dark);
+            max-height: 80vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--dark);
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--dark);
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .close-modal:active {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .setting-group {
+            margin-bottom: 20px;
+        }
+
+        .setting-label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .setting-select {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            color: var(--dark);
+            font-size: 0.9rem;
+            touch-action: manipulation;
+        }
+
+        .color-picker {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .color-option {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            touch-action: manipulation;
+        }
+
+        .color-option:active {
+            transform: scale(1.1);
+        }
+
+        .color-option.active {
+            border-color: var(--dark);
+            transform: scale(1.1);
+        }
+
+        /* Стилизация скроллбара для Android */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+
+        /* Анимация появления */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        /* Toast уведомления */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--primary);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            z-index: 1001;
+            opacity: 0;
+            transition: opacity 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        /* Адаптивность для Android */
+        @media (max-width: 480px) {
+            .music-player {
+                max-width: 100%;
+                border-radius: 12px;
+            }
+            
+            .album-art-container {
+                width: 200px;
+                height: 200px;
+            }
+            
+            .player-content {
+                padding: 16px;
+            }
+            
+            .controls {
+                gap: 10px;
+            }
+            
+            .control-btn {
+                width: 44px;
+                height: 44px;
+            }
+            
+            .play-pause {
+                width: 56px;
+                height: 56px;
+            }
+            
+            .player-footer {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .add-music-btn, .settings-btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .player-tabs {
+                flex-direction: column;
+            }
+            
+            .tab-btn {
+                margin-bottom: 4px;
+            }
+        }
+        
+        @media (max-width: 360px) {
+            .player-content {
+                padding: 12px;
+            }
+            
+            .album-art-container {
+                width: 180px;
+                height: 180px;
+            }
+            
+            .song-title {
+                font-size: 1.2rem;
+            }
+            
+            .song-artist, .song-album {
+                font-size: 0.85rem;
+            }
+            
+            .controls {
+                gap: 8px;
+            }
+            
+            .control-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 1rem;
+            }
+            
+            .play-pause {
+                width: 52px;
+                height: 52px;
+                font-size: 1.3rem;
+            }
+            
+            .playlist-item, .online-track, .radio-station {
+                padding: 10px;
+            }
+            
+            .playlist-item img, .online-track img, .radio-station img {
+                width: 40px;
+                height: 40px;
+                margin-right: 10px;
+            }
+        }
+
+        /* Поддержка PWA */
+        @media (display-mode: standalone) {
+            body {
+                padding-top: env(safe-area-inset-top);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="music-player" id="music-player">
+        <div class="player-header">
+            <p>🎵 Музыкальный Плеер</p>
+        </div>
+
+        <div class="player-content">
+            <div class="album-art-container" id="album-art-container">
+                <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQwIiBoZWlnaHQ9IjI0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjEyMCIgZmlsbD0iIzMwMzA0MCIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjEyMCIgcj0iNDAiIGZpbGw9IiM1RTVFNjYiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjE1IiBmaWxsPSIjMzAzMDQwIi8+PGNpcmNsZSBjeD0iMTIwIiBjeT0iMTIwIiByPSI1IiBmaWxsPSIjRkZGIi8+PHRleHQgeD0iMTIwIiB5PSIxODAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+UGxheWVyPC90ZXh0Pjwvc3ZnPg==" alt="Обложка по умолчанию" class="album-art" id="album-cover">
+                <div class="upload-overlay" id="cover-upload">
+                    <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                    <div class="upload-text">Нажмите для загрузки обложки</div>
+                </div>
+            </div>
+
+            <div class="song-info">
+                <div class="song-title" id="song-title">Добавьте музыку</div>
+                <div class="song-artist" id="song-artist">Музыкальный плеер</div>
+                <div class="song-album" id="song-album">Нажмите "+" для начала</div>
+            </div>
+
+            <div class="progress-area">
+                <div class="progress-bar" id="progress-bar">
+                    <div class="progress" id="progress">
+                        <div class="progress-handle"></div>
+                    </div>
+                </div>
+                <div class="timer">
+                    <span class="current" id="current-time">0:00</span>
+                    <span class="duration" id="duration">0:00</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="control-btn" id="shuffle-btn" title="Перемешать">
+                    <i class="fas fa-random"></i>
+                </button>
+                <button class="control-btn" id="prev">
+                    <i class="fas fa-step-backward"></i>
+                </button>
+                <button class="control-btn play-pause" id="play-pause">
+                    <i class="fas fa-play"></i>
+                </button>
+                <button class="control-btn" id="next">
+                    <i class="fas fa-step-forward"></i>
+                </button>
+                <button class="control-btn" id="repeat-btn" title="Повтор">
+                    <i class="fas fa-redo"></i>
+                </button>
+            </div>
+
+            <div class="volume-control">
+                <i class="fas fa-volume-down volume-icon"></i>
+                <input type="range" min="0" max="100" value="80" class="volume-slider" id="volume-slider">
+                <i class="fas fa-volume-up volume-icon"></i>
+            </div>
+
+            <div class="player-tabs">
+                <button class="tab-btn active" data-tab="playlist">🎵 Плейлист</button>
+                <button class="tab-btn" data-tab="online">🌐 Онлайн</button>
+                <button class="tab-btn" data-tab="settings">⚙️ Настройки</button>
+            </div>
+
+            <div class="tab-content active" id="playlist-tab">
+                <div class="playlist" id="playlist">
+                    <div class="empty-playlist" id="empty-playlist">
+                        <p>Плейлист пуст</p>
+                        <p>Добавьте музыку с помощью кнопки ниже</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="online-tab">
+                <div class="online-music-section">
+                    <div class="url-input-container">
+                        <input type="text" class="url-input" id="url-input" placeholder="Введите URL аудиофайла">
+                        <button class="add-url-btn" id="add-url-btn">
+                            <i class="fas fa-plus"></i> Добавить
+                        </button>
+                    </div>
+                    <div class="online-tracks" id="online-tracks">
+                        <div class="empty-playlist" id="empty-online">
+                            <p>Нет онлайн треков</p>
+                            <p>Добавьте URL аудиофайла</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="settings-tab">
+                <div class="settings-section">
+                    <div class="setting-group">
+                        <label class="setting-label">Цветовая тема</label>
+                        <div class="color-picker">
+                            <div class="color-option active" style="background: #6C63FF;" data-color="#6C63FF"></div>
+                            <div class="color-option" style="background: #FF6584;" data-color="#FF6584"></div>
+                            <div class="color-option" style="background: #36D1DC;" data-color="#36D1DC"></div>
+                            <div class="color-option" style="background: #FFC75F;" data-color="#FFC75F"></div>
+                            <div class="color-option" style="background: #845EC2;" data-color="#845EC2"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="setting-group">
+                        <label class="setting-label">Автоповтор</label>
+                        <select class="setting-select" id="repeat-mode">
+                            <option value="off">Выключен</option>
+                            <option value="one">Один трек</option>
+                            <option value="all">Весь плейлист</option>
+                        </select>
+                    </div>
+                    
+                    <button class="add-music-btn" id="export-btn" style="width: 100%; margin-bottom: 10px;">
+                        <i class="fas fa-download"></i> Экспорт плейлиста
+                    </button>
+                    
+                    <button class="settings-btn" id="import-btn" style="width: 100%;">
+                        <i class="fas fa-upload"></i> Импорт плейлиста
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="player-footer">
+            <button class="add-music-btn" id="add-music-btn">
+                <i class="fas fa-plus"></i> Добавить музыку
+            </button>
+            <input type="file" id="music-upload" accept="audio/*" multiple>
+            <input type="file" id="cover-upload-input" accept="image/*" style="display: none;">
+        </div>
+    </div>
+
+    <!-- Toast уведомления -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Service Worker регистрация для PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(registration => console.log('SW registered'))
+                .catch(error => console.log('SW registration failed'));
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Основные элементы
+            const musicPlayer = document.getElementById('music-player');
+            const playPauseBtn = document.getElementById('play-pause');
+            const prevBtn = document.getElementById('prev');
+            const nextBtn = document.getElementById('next');
+            const shuffleBtn = document.getElementById('shuffle-btn');
+            const repeatBtn = document.getElementById('repeat-btn');
+            const progressBar = document.getElementById('progress-bar');
+            const progress = document.getElementById('progress');
+            const currentTimeEl = document.getElementById('current-time');
+            const durationEl = document.getElementById('duration');
+            const volumeSlider = document.getElementById('volume-slider');
+            const addMusicBtn = document.getElementById('add-music-btn');
+            const musicUpload = document.getElementById('music-upload');
+            const albumCover = document.getElementById('album-cover');
+            const songTitle = document.getElementById('song-title');
+            const songArtist = document.getElementById('song-artist');
+            const songAlbum = document.getElementById('song-album');
+            const playlistContainer = document.getElementById('playlist');
+            const emptyPlaylist = document.getElementById('empty-playlist');
+            const toast = document.getElementById('toast');
+            
+            // Состояние плеера
+            let isPlaying = false;
+            let currentSongIndex = -1;
+            let currentTime = 0;
+            let duration = 0;
+            let volume = 80;
+            let isRepeating = false;
+            let isShuffled = false;
+            let audioElement = new Audio();
+            let playlist = [];
+            
+            // Инициализация
+            function init() {
+                initAudio();
+                initEventListeners();
+                loadPlaylistFromStorage();
+                showToast('Добро пожаловать! Добавьте музыку для начала.');
+            }
+            
+            // Инициализация аудио
+            function initAudio() {
+                audioElement.volume = volume / 100;
+                
+                audioElement.addEventListener('loadedmetadata', function() {
+                    duration = audioElement.duration;
+                    durationEl.textContent = formatTime(duration);
+                });
+                
+                audioElement.addEventListener('timeupdate', function() {
+                    currentTime = audioElement.currentTime;
+                    updateProgress();
+                });
+                
+                audioElement.addEventListener('ended', function() {
+                    if (isRepeating) {
+                        audioElement.currentTime = 0;
+                        audioElement.play();
+                    } else {
+                        nextSong();
+                    }
+                });
+                
+                audioElement.addEventListener('play', function() {
+                    isPlaying = true;
+                    updatePlayPauseButton();
+                    albumCover.classList.add('playing');
+                });
+                
+                audioElement.addEventListener('pause', function() {
+                    isPlaying = false;
+                    updatePlayPauseButton();
+                    albumCover.classList.remove('playing');
+                });
+            }
+            
+            // Инициализация обработчиков событий
+            function initEventListeners() {
+                // Управление воспроизведением
+                playPauseBtn.addEventListener('click', togglePlayPause);
+                prevBtn.addEventListener('click', prevSong);
+                nextBtn.addEventListener('click', nextSong);
+                shuffleBtn.addEventListener('click', toggleShuffle);
+                repeatBtn.addEventListener('click', toggleRepeat);
+                
+                // Прогресс-бар
+                progressBar.addEventListener('click', seekAudio);
+                progressBar.addEventListener('touchstart', handleTouchSeek);
+                
+                // Громкость
+                volumeSlider.addEventListener('input', function() {
+                    volume = this.value;
+                    audioElement.volume = volume / 100;
+                });
+                
+                // Загрузка музыки
+                addMusicBtn.addEventListener('click', () => musicUpload.click());
+                musicUpload.addEventListener('change', handleMusicUpload);
+                
+                // Вкладки
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const tabId = this.getAttribute('data-tab');
+                        switchTab(tabId);
+                    });
+                });
+                
+                // Онлайн музыка
+                document.getElementById('add-url-btn').addEventListener('click', addOnlineTrack);
+                document.getElementById('url-input').addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') addOnlineTrack();
+                });
+                
+                // Настройки
+                document.querySelectorAll('.color-option').forEach(option => {
+                    option.addEventListener('click', function() {
+                        const color = this.getAttribute('data-color');
+                        changeThemeColor(color);
+                    });
+                });
+                
+                document.getElementById('export-btn').addEventListener('click', exportPlaylist);
+                document.getElementById('import-btn').addEventListener('click', importPlaylist);
+                
+                // Загрузка обложки
+                document.getElementById('cover-upload').addEventListener('click', () => {
+                    document.getElementById('cover-upload-input').click();
+                });
+                
+                document.getElementById('cover-upload-input').addEventListener('change', handleCoverUpload);
+            }
+            
+            // Управление воспроизведением
+            function togglePlayPause() {
+                if (!audioElement.src || currentSongIndex < 0) {
+                    if (playlist.length > 0) {
+                        currentSongIndex = 0;
+                        loadSong(currentSongIndex);
+                    } else {
+                        showToast('Добавьте музыку для воспроизведения');
+                        return;
+                    }
+                }
+                
+                if (isPlaying) {
+                    audioElement.pause();
+                } else {
+                    audioElement.play().catch(e => {
+                        showToast('Ошибка воспроизведения');
+                        console.error(e);
+                    });
+                }
+            }
+            
+            function prevSong() {
+                if (playlist.length === 0) return;
+                currentSongIndex = (currentSongIndex - 1 + playlist.length) % playlist.length;
+                loadSong(currentSongIndex);
+                if (isPlaying) audioElement.play();
+            }
+            
+            function nextSong() {
+                if (playlist.length === 0) return;
+                currentSongIndex = (currentSongIndex + 1) % playlist.length;
+                loadSong(currentSongIndex);
+                if (isPlaying) audioElement.play();
+            }
+            
+            function toggleShuffle() {
+                isShuffled = !isShuffled;
+                shuffleBtn.classList.toggle('active', isShuffled);
+                showToast(isShuffled ? 'Перемешивание включено' : 'Перемешивание выключено');
+            }
+            
+            function toggleRepeat() {
+                isRepeating = !isRepeating;
+                repeatBtn.classList.toggle('active', isRepeating);
+                showToast(isRepeating ? 'Повтор включен' : 'Повтор выключен');
+            }
+            
+            // Загрузка и управление песнями
+            function loadSong(index) {
+                if (index < 0 || index >= playlist.length) return;
+                
+                const song = playlist[index];
+                songTitle.textContent = song.title;
+                songArtist.textContent = song.artist;
+                songAlbum.textContent = song.album;
+                albumCover.src = song.cover;
+                durationEl.textContent = song.duration;
+                
+                audioElement.src = song.url;
+                audioElement.load();
+                
+                currentTime = 0;
+                updateProgress();
+                updatePlaylistDisplay();
+            }
+            
+            function handleMusicUpload(e) {
+                const files = e.target.files;
+                if (files.length === 0) return;
+                
+                Array.from(files).forEach(file => {
+                    if (file.type.startsWith('audio/')) {
+                        const url = URL.createObjectURL(file);
+                        const audio = new Audio();
+                        audio.src = url;
+                        
+                        audio.addEventListener('loadedmetadata', function() {
+                            playlist.push({
+                                title: file.name.replace(/\.[^/.]+$/, ""),
+                                artist: "Неизвестный исполнитель",
+                                album: "Неизвестный альбом",
+                                cover: "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQwIiBoZWlnaHQ9IjI0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjEyMCIgZmlsbD0iIzMwMzA0MCIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjEyMCIgcj0iNDAiIGZpbGw9IiM1RTVFNjYiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjE1IiBmaWxsPSIjMzAzMDQwIi8+PGNpcmNsZSBjeD0iMTIwIiBjeT0iMTIwIiByPSI1IiBmaWxsPSIjRkZGIi8+PHRleHQgeD0iMTIwIiB5PSIxODAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+UGxheWVyPC90ZXh0Pjwvc3ZnPg==",
+                                duration: formatTime(audio.duration),
+                                file: file,
+                                url: url,
+                                type: 'local'
+                            });
+                            
+                            updatePlaylistDisplay();
+                            savePlaylistToStorage();
+                            
+                            if (playlist.length === 1) {
+                                currentSongIndex = 0;
+                                loadSong(currentSongIndex);
+                            }
+                            
+                            showToast(`Добавлено: ${file.name}`);
+                        });
+                    }
+                });
+            }
+            
+            function handleCoverUpload(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    albumCover.src = e.target.result;
+                    if (currentSongIndex >= 0) {
+                        playlist[currentSongIndex].cover = e.target.result;
+                        savePlaylistToStorage();
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+            
+            // Онлайн музыка
+            function addOnlineTrack() {
+                const urlInput = document.getElementById('url-input');
+                const url = urlInput.value.trim();
+                
+                if (!url) {
+                    showToast('Введите URL аудиофайла');
+                    return;
+                }
+                
+                if (!isValidUrl(url)) {
+                    showToast('Некорректный URL');
+                    return;
+                }
+                
+                const audio = new Audio();
+                audio.src = url;
+                
+                audio.addEventListener('loadedmetadata', function() {
+                    playlist.push({
+                        title: 'Онлайн трек',
+                        artist: 'Неизвестный исполнитель',
+                        album: 'Онлайн',
+                        cover: "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQwIiBoZWlnaHQ9IjI0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjEyMCIgZmlsbD0iIzMwMzA0MCIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjEyMCIgcj0iNDAiIGZpbGw9IiM1RTVFNjYiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjE1IiBmaWxsPSIjMzAzMDQwIi8+PGNpcmNsZSBjeD0iMTIwIiBjeT0iMTIwIiByPSI1IiBmaWxsPSIjRkZGIi8+PHRleHQgeD0iMTIwIiB5PSIxODAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+UGxheWVyPC90ZXh0Pjwvc3ZnPg==",
+                        duration: formatTime(audio.duration),
+                        url: url,
+                        type: 'online'
+                    });
+                    
+                    updatePlaylistDisplay();
+                    savePlaylistToStorage();
+                    urlInput.value = '';
+                    showToast('Онлайн трек добавлен');
+                });
+                
+                audio.addEventListener('error', function() {
+                    showToast('Не удалось загрузить аудио');
+                });
+            }
+            
+            // Вспомогательные функции
+            function updatePlayPauseButton() {
+                playPauseBtn.innerHTML = isPlaying ? 
+                    '<i class="fas fa-pause"></i>' : 
+                    '<i class="fas fa-play"></i>';
+            }
+            
+            function updateProgress() {
+                const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+                progress.style.width = `${progressPercent}%`;
+                currentTimeEl.textContent = formatTime(currentTime);
+            }
+            
+            function formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            }
+            
+            function seekAudio(e) {
+                if (!audioElement.src) return;
+                const rect = progressBar.getBoundingClientRect();
+                const percent = (e.clientX - rect.left) / rect.width;
+                audioElement.currentTime = percent * duration;
+            }
+            
+            function handleTouchSeek(e) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = progressBar.getBoundingClientRect();
+                const percent = (touch.clientX - rect.left) / rect.width;
+                audioElement.currentTime = percent * duration;
+            }
+            
+            function updatePlaylistDisplay() {
+                playlistContainer.innerHTML = '';
+                
+                if (playlist.length === 0) {
+                    emptyPlaylist.style.display = 'block';
+                    return;
+                }
+                
+                emptyPlaylist.style.display = 'none';
+                
+                playlist.forEach((song, index) => {
+                    const item = document.createElement('div');
+                    item.className = `playlist-item ${index === currentSongIndex ? 'active' : ''}`;
+                    item.innerHTML = `
+                        <img src="${song.cover}" alt="Обложка">
+                        <div class="playlist-info">
+                            <div class="playlist-title">${song.title}</div>
+                            <div class="playlist-artist">${song.artist}</div>
+                        </div>
+                        <div class="playlist-duration">${song.duration}</div>
+                    `;
+                    
+                    item.addEventListener('click', () => {
+                        currentSongIndex = index;
+                        loadSong(index);
+                        if (!isPlaying) togglePlayPause();
+                    });
+                    
+                    playlistContainer.appendChild(item);
+                });
+            }
+            
+            function switchTab(tabId) {
+                // Обновляем активные кнопки
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+                
+                // Показываем активную вкладку
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.remove('active');
+                });
+                document.getElementById(`${tabId}-tab`).classList.add('active');
+            }
+            
+            function changeThemeColor(color) {
+                document.documentElement.style.setProperty('--primary', color);
+                document.querySelectorAll('.color-option').forEach(opt => {
+                    opt.classList.remove('active');
+                });
+                event.target.classList.add('active');
+            }
+            
+            function exportPlaylist() {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(playlist));
+                const downloadAnchorNode = document.createElement('a');
+                downloadAnchorNode.setAttribute("href", dataStr);
+                downloadAnchorNode.setAttribute("download", "playlist.json");
+                document.body.appendChild(downloadAnchorNode);
+                downloadAnchorNode.click();
+                downloadAnchorNode.remove();
+                showToast('Плейлист экспортирован');
+            }
+            
+            function importPlaylist() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                
+                input.onchange = e => {
+                    const file = e.target.files[0];
+                    const reader = new FileReader();
+                    
+                    reader.onload = function(event) {
+                        try {
+                            playlist = JSON.parse(event.target.result);
+                            currentSongIndex = 0;
+                            updatePlaylistDisplay();
+                            savePlaylistToStorage();
+                            showToast('Плейлист импортирован');
+                        } catch (error) {
+                            showToast('Ошибка импорта');
+                        }
+                    };
+                    
+                    reader.readAsText(file);
+                };
+                
+                input.click();
+            }
+            
+            function showToast(message) {
+                toast.textContent = message;
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+            
+            function isValidUrl(string) {
+                try {
+                    new URL(string);
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            }
+            
+            // Сохранение в localStorage
+            function savePlaylistToStorage() {
+                const playlistToSave = playlist.map(song => ({
+                    ...song,
+                    file: undefined // Не сохраняем файлы
+                }));
+                localStorage.setItem('musicPlayerPlaylist', JSON.stringify(playlistToSave));
+                localStorage.setItem('musicPlayerCurrentSong', currentSongIndex);
+            }
+            
+            function loadPlaylistFromStorage() {
+                const saved = localStorage.getItem('musicPlayerPlaylist');
+                const current = localStorage.getItem('musicPlayerCurrentSong');
+                
+                if (saved) {
+                    playlist = JSON.parse(saved);
+                    updatePlaylistDisplay();
+                    
+                    if (current && playlist.length > 0) {
+                        currentSongIndex = parseInt(current);
+                        if (currentSongIndex >= playlist.length) currentSongIndex = 0;
+                        loadSong(currentSongIndex);
+                    }
+                }
+            }
+            
+            // Запуск приложения
+            init();
+        });
+    </script>
+</body>
+</html>
